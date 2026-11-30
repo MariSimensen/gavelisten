@@ -175,6 +175,8 @@ body.wish-dragging,body.wish-dragging *{cursor:grabbing!important;user-select:no
 .wish.bought .title{text-decoration:line-through;text-decoration-color:var(--muted);color:var(--muted)}
 .meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:2px}
 .meta a{color:var(--green);text-decoration:none;font-weight:500}
+/* Touch target of 44px around the small link text, without changing the layout. On iPhone a tap that missed the text hit the wish body and opened editing instead. */
+.meta a{position:relative;display:inline-flex;align-items:center;min-height:44px;margin:-12px -8px;padding:0 8px}
 .meta a:hover{text-decoration:underline}
 .price{color:var(--muted)}
 .note{font-size:13px;color:var(--muted);font-style:italic;margin-top:2px}
