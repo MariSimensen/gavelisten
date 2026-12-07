@@ -4,7 +4,8 @@ A shared wish list for families and groups of friends. Each group has cards
 per person with wishes (title, optional link, price, quantity and photo).
 Anyone in the group can tick a wish as bought ("Kjøpt av X, i dag 14:05"),
 or for a wish with a quantity (8 glasses) register how many they bought
-themselves. Each viewer can hide what has been bought, so the person the
+themselves. Only the person who bought something can undo it, and ticking
+a wish someone else just bought is refused. Each viewer can hide what has been bought, so the person the
 gifts are for can use the list too. Only one person can edit a wish at a
 time. The interface is in Norwegian.
 

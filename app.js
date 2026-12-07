@@ -912,7 +912,13 @@
   }
   async function setBought(w, on) {
     if (on) warnNotReady(w);
-    if (on) return write(() => S.sb.from("wishes").update({ bought: true }).eq("id", w.id));
+    if (on) {
+      // Only ticks a wish that is still free, so two people with a stale
+      // list cannot both think they bought it.
+      const res = await write(() => S.sb.from("wishes").update({ bought: true }).eq("id", w.id).eq("bought", false).select("id"));
+      if (res && Array.isArray(res.data) && !res.data.length) { toast("Noen andre har nettopp kjøpt dette. Listen er oppdatert."); return null; }
+      return res;
+    }
     // Unticking: clear the checkbox purchase and your own counted purchase.
     // Other members' counted purchases can only be undone by themselves.
     const mine = myPurchaseRow(w);
@@ -922,8 +928,14 @@
       toast(`Kjøpt av ${who}. Bare den som har kjøpt, kan angre kjøpet.`);
       return null;
     }
+    // Only the buyer can untick the "Kjøpt" checkbox; otherwise who bought
+    // it is wiped and the gift can be bought twice.
+    if (w.bought && w.boughtBy && w.boughtBy !== S.uid && !mine) {
+      toast(`Kjøpt av ${S.names[w.boughtBy] || "noen"}. Bare den som har kjøpt, kan angre kjøpet.`);
+      return null;
+    }
     let ok = true;
-    if (w.bought) ok = !!(await write(() => S.sb.from("wishes").update({ bought: false }).eq("id", w.id)));
+    if (w.bought && (!w.boughtBy || w.boughtBy === S.uid)) ok = !!(await write(() => S.sb.from("wishes").update({ bought: false }).eq("id", w.id)));
     if (ok && mine) ok = !!(await write(() => S.sb.from("wish_purchases").delete().eq("wish_id", w.id).eq("user_id", S.uid)));
     return ok;
   }
@@ -1011,18 +1023,25 @@
   }
   // Click outside the wish being edited = save and close. A click on another
   // wish (or a card name) only closes this one; it takes a second click.
-  let swallowClick = false;
-  document.addEventListener("pointerdown", e => {
-    if (!S.ui.editingWish || !editSess || !editSess.save) return;
+  // With a mouse this runs on pointerdown. On touch it waits for the click,
+  // because a finger that starts a scroll outside the row must not close the
+  // editor (and a scroll never clicks, so it would leave a swallowed tap).
+  let swallowClick = false, lastPointer = "mouse";
+  function saveOnOutside(e) {
+    if (!S.ui.editingWish || !editSess || !editSess.save) return false;
     const r = rowEls.get(S.ui.editingWish);
-    if (!r || r.el.contains(e.target)) return;
-    if (e.target.closest(".lightbox,.toast")) return;
-    if (e.target.closest(".wish .body, .wish .icon-btn, .card-head h2")) swallowClick = true;
+    if (!r || r.el.contains(e.target)) return false;
+    if (e.target.closest(".lightbox,.toast,.linkbox")) return false;
     editSess.save();
+    return !!e.target.closest(".wish .body, .wish .icon-btn, .card-head h2");
+  }
+  document.addEventListener("pointerdown", e => {
+    lastPointer = e.pointerType || "mouse"; swallowClick = false;
+    if (lastPointer === "mouse" && saveOnOutside(e)) swallowClick = true;
   }, true);
   document.addEventListener("click", e => {
-    if (!swallowClick) return;
-    swallowClick = false; e.stopPropagation(); e.preventDefault();
+    if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); return; }
+    if (lastPointer !== "mouse" && e.detail > 0 && saveOnOutside(e)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
   // Release the lock when the tab closes. supabase-js calls may not finish
   // during unload, so this is a plain fetch with keepalive to the RPC
@@ -1106,7 +1125,7 @@
   function makeCard(pid) {
     const c = { pid, head: h("div", { class: "card-head" }), notice: h("div", { class: "notice" }), summary: h("div", { class: "summary" }), list: h("ul", { class: "list" }), empty: h("div", { class: "empty" }), headSig: null, headMode: null };
     const title = h("input", { type: "text", placeholder: "F.eks. Lego-sett", maxlength: "200", autocomplete: "off" });
-    const link = h("input", { type: "text", inputmode: "url", placeholder: "https://…", maxlength: "1000", autocomplete: "off" });
+    const link = h("input", { type: "text", inputmode: "url", placeholder: "https://…", maxlength: "2000", autocomplete: "off" });
     const price = h("input", { type: "text", placeholder: "F.eks. 599 kr", maxlength: "60", autocomplete: "off" });
     const qty = h("input", { type: "number", min: "1", max: "99", step: "1", value: "1", inputmode: "numeric" });
     const priceField = field("Pris (valgfri)", price);
@@ -1196,12 +1215,14 @@
     c.head.replaceChildren(...nodes);
   }
   async function deletePerson(pid, errEl) {
-    // Images first (the database cannot delete Storage objects), then the
-    // person; the database deletes the wishes, purchases and locks with it.
+    // The person first (the database deletes the wishes, purchases and locks
+    // with it), then the images, which the database cannot delete. A failed
+    // delete then leaves the images in place instead of broken thumbnails.
     if (editSess && S.wishes.get(editSess.wid)?.personId === pid) { stopEditSession(); S.ui.editingWish = null; }
-    await dropImages(wishesOf(pid).map(w => w.imagePath));
+    const imgs = wishesOf(pid).map(w => w.imagePath);
     const ok = await write(() => S.sb.from("people").delete().eq("id", pid), errEl);
     if (!ok) return false;
+    dropImages(imgs);
     S.ui.confirmPerson = null;
     S.people.delete(pid);
     for (const [id, w] of S.wishes) if (w.personId === pid) S.wishes.delete(id);
@@ -1298,9 +1319,8 @@
         h("button", { class: "btn danger", type: "button", onclick: async (e) => {
           const o = lockedByOther(w.id); if (o) { toast(lockedMsg(o.by)); return; }
           e.target.disabled = true;
-          await dropImages([w.imagePath]);
           const ok = await write(() => S.sb.from("wishes").delete().eq("id", w.id), err);
-          if (ok) { S.ui.confirmWish = null; S.wishes.delete(w.id); render(); } else e.target.disabled = false;
+          if (ok) { dropImages([w.imagePath]); S.ui.confirmWish = null; S.wishes.delete(w.id); render(); } else e.target.disabled = false;
         } }, "Ja"),
         h("button", { class: "btn", type: "button", onclick: () => { S.ui.confirmWish = null; r.sig = null; render(); } }, "Nei")
       ));
@@ -1319,7 +1339,7 @@
   function renderEdit(r, w) {
     const el = r.el, q = qtyOf(w);
     const t = h("input", { type: "text", value: w.title, maxlength: "200" });
-    const l = h("input", { type: "text", inputmode: "url", value: w.link, placeholder: "https://…", maxlength: "1000" });
+    const l = h("input", { type: "text", inputmode: "url", value: w.link, placeholder: "https://…", maxlength: "2000" });
     const pr = h("input", { type: "text", value: w.price, placeholder: "F.eks. 599 kr", maxlength: "60" });
     const qn = h("input", { type: "number", min: "1", max: "99", step: "1", value: String(q), inputmode: "numeric" });
     const prField = field(q > 1 ? "Pris per stk. (valgfri)" : "Pris (valgfri)", pr);
