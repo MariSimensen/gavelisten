@@ -99,6 +99,14 @@ scrolls sideways (the next pill peeks past the edge) instead of wrapping into
 several rows; this keeps the counts visible and dragging to reorder working,
 which a dropdown would lose.
 
+Tapping "Se hos … ↗" on a wish opens a sheet over the list with the wish,
+the shop and the full address, and a big "Åpne hos …" button that opens the
+shop in a new tab. A plain link inside the wish row was hard to hit on
+iPhone, and a near miss opened editing instead.
+
+The count under each name ("2 av 12 kjøpt") counts items, not wishes, so a
+wish for 6 bowls with 2 bought adds 2 of 6.
+
 To change the order, use the left-right arrows at the end of the name row or "Endre rekkefølge"
 in the menu. That opens sort mode: all names on wrapping lines with drag
 handles, dragged straight away with a finger or mouse, and "Ferdig" to close.

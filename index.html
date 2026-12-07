@@ -174,10 +174,21 @@ body.wish-dragging,body.wish-dragging *{cursor:grabbing!important;user-select:no
 .field input[type=number]{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 11px;font-size:15px}
 .wish.bought .title{text-decoration:line-through;text-decoration-color:var(--muted);color:var(--muted)}
 .meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:2px}
-.meta a{color:var(--green);text-decoration:none;font-weight:500}
-/* Touch target of 44px around the small link text, without changing the layout. On iPhone a tap that missed the text hit the wish body and opened editing instead. */
-.meta a{position:relative;display:inline-flex;align-items:center;min-height:44px;margin:-12px -8px;padding:0 8px}
-.meta a:hover{text-decoration:underline}
+.meta .linkbtn{position:relative;border:0;background:none;color:var(--green);font:inherit;font-weight:500;padding:10px 8px;margin:-10px -8px;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:left}
+@media (hover:hover){.meta .linkbtn:hover{text-decoration:underline}}
+/* Link sheet: opens over the list when a wish link is tapped. The real link
+   lives here, outside the wish row, so iPhone taps always reach it. */
+.linkbox{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100%;height:100%;margin:0;overscroll-behavior:contain}
+.linkbox:not([open]){display:none}
+.linkbox[open]{display:flex;align-items:flex-end;justify-content:center}
+.linkbox::backdrop{background:rgba(0,0,0,.55)}
+.lk-card{width:min(440px,100%);background:var(--surface);color:var(--text);border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 40px rgba(0,0,0,.25);display:grid;gap:12px}
+@media (min-width:600px){.linkbox[open]{align-items:center}.lk-card{border-radius:20px;padding:24px}}
+.lk-card h2{margin:0;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:20px;line-height:1.25;text-wrap:balance}
+.lk-site{margin:0;font-size:14px;color:var(--muted)}
+.lk-url{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere;max-height:3.9em;overflow:hidden}
+.lk-open{display:flex;align-items:center;justify-content:center;min-height:52px;font-size:17px;font-weight:600;text-decoration:none;border-radius:14px}
+.lk-close{justify-self:center;min-height:44px;padding:0 20px;font-size:15px}
 .price{color:var(--muted)}
 .note{font-size:13px;color:var(--muted);font-style:italic;margin-top:2px}
 .boughtby{font-size:13px;color:var(--red-text);margin-top:3px;font-weight:500}

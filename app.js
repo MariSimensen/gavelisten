@@ -875,6 +875,28 @@
   lb.addEventListener("click", closeLightbox);
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeLightbox(); });
 
+  // link sheet: a tap on "Se hos …" opens this over the list, and the big
+  // button opens the shop in a new tab. A plain link inside the wish row was
+  // hard to hit on iPhone, and a miss opened editing instead.
+  const lkTitle = h("h2", { id: "lkTitle" }), lkSite = h("p", { class: "lk-site" }), lkUrl = h("p", { class: "lk-url" });
+  const lkOpen = h("a", { class: "btn primary lk-open", target: "_blank", rel: "noopener noreferrer" });
+  const lkClose = h("button", { class: "btn ghost lk-close", type: "button" }, "Lukk");
+  const lkBox = h("dialog", { class: "linkbox", "aria-labelledby": "lkTitle" }, h("div", { class: "lk-card" }, lkTitle, lkSite, lkUrl, lkOpen, lkClose));
+  document.body.appendChild(lkBox);
+  function closeLinkSheet() { if (!lkBox.open) return; if (lkBox.close) lkBox.close(); else lkBox.removeAttribute("open"); }
+  function openLinkSheet(title, href, price) {
+    lkTitle.textContent = title;
+    lkSite.textContent = siteName(href) + (price ? " · " + price + (/^\s*[\d\s.,]+\s*$/.test(price) ? " kr" : "") : "");
+    lkUrl.textContent = href;
+    lkOpen.href = href;
+    lkOpen.textContent = "Åpne hos " + siteName(href) + " ↗";
+    if (lkBox.showModal) lkBox.showModal(); else lkBox.setAttribute("open", "");
+    lkOpen.focus();
+  }
+  lkClose.addEventListener("click", closeLinkSheet);
+  lkOpen.addEventListener("click", () => setTimeout(closeLinkSheet, 0));
+  lkBox.addEventListener("click", e => { if (e.target === lkBox) closeLinkSheet(); });
+
   // ---------- buying ----------
   // A list that is not ready only warns; buying still works (owner's choice).
   function warnNotReady(w) {
@@ -1236,7 +1258,7 @@
       const tot = totalPrice(w.price, q);
       meta.push(h("span", { class: "price", text: multi ? w.price + " per stk." + (tot ? " · " + tot + " totalt" : "") : w.price }));
     }
-    if (href) meta.push(h("a", { href, target: "_blank", rel: "noopener noreferrer" }, "Se hos " + siteName(href) + " ↗"));
+    if (href) meta.push(h("button", { class: "linkbtn", type: "button", "aria-haspopup": "dialog", onclick: () => openLinkSheet(title, href, w.price) }, "Se hos " + siteName(href) + " ↗"));
 
     const body = h("div", { class: "body" },
       h("div", { class: "title" }, title, multi ? h("span", { class: "qtychip", text: "× " + q }) : null,
@@ -1392,9 +1414,12 @@
           h("span", { text: "🛠 Listen er under arbeid. Vent med å kjøpe til den er merket som klar." }),
           h("button", { class: "btn primary", type: "button", onclick: () => setReady(p.id, true) }, "Merk som klar ✓"));
       }
-      const n = ws.length, b = ws.filter(isDone).length;
+      // Counts items, not wishes, so 2 of 6 bowls bought shows up.
+      const n = ws.length;
+      const items = ws.reduce((t, w) => t + qtyOf(w), 0);
+      const got = ws.reduce((t, w) => t + Math.min(boughtCount(w), qtyOf(w)), 0);
       if (S.hide) c.summary.textContent = n === 1 ? "1 ønske" : n + " ønsker";
-      else c.summary.replaceChildren(h("b", { text: b + " av " + n }), " kjøpt");
+      else c.summary.replaceChildren(h("b", { text: got + " av " + items }), " kjøpt");
       if (S.wishDragPid !== p.id) placeChildren(c.list, ws.map(w => renderRow(w)));
       c.list.hidden = !n;
       c.empty.hidden = !!n;
